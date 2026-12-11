@@ -1,122 +1,99 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const catalogUrl = 'https://itx-frontend-test.onrender.com/api/product'
+
+function ProductCard({ product }) {
+  const { brand, model, imgUrl, price } = product
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <li className="product-card">
+      <img src={imgUrl} alt={`${brand} ${model}`} loading="lazy" />
+      <div className="product-info">
+        <p className="product-brand">{brand}</p>
+        <h2>{model}</h2>
+        <p className="product-price">{price.trim() || 'Precio no disponible'}</p>
+      </div>
+    </li>
   )
 }
 
-export default App
+export default function App() {
+  const [query, setQuery] = useState('')
+  const [catalog, setCatalog] = useState({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadCatalog() {
+      try {
+        const response = await fetch(catalogUrl, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+        })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+
+        const products = await response.json()
+        if (!Array.isArray(products)) throw new Error('Invalid catalog response')
+        if (!controller.signal.aborted) setCatalog({ status: 'ready', products })
+      } catch {
+        if (!controller.signal.aborted) setCatalog({ status: 'error' })
+      }
+    }
+
+    loadCatalog()
+    return () => controller.abort()
+  }, [attempt])
+
+  const search = query.trim().toLowerCase()
+  const products = catalog.products?.filter(({ brand, model }) =>
+    `${brand} ${model}`.toLowerCase().includes(search),
+  )
+
+  function retry() {
+    setCatalog({ status: 'loading' })
+    setAttempt((previous) => previous + 1)
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="page-width">
+          <a href="/">Catálogo móvil</a>
+        </div>
+      </header>
+
+      <main className="page-width catalog">
+        <div className="catalog-heading">
+          <h1>Dispositivos móviles</h1>
+          <label className="catalog-search">
+            Buscar por marca o modelo
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+        </div>
+
+        {catalog.status === 'loading' && <p role="status">Cargando catálogo…</p>}
+        {catalog.status === 'error' && (
+          <div className="catalog-error">
+            <p role="alert">No se pudo cargar el catálogo.</p>
+            <button type="button" onClick={retry}>Volver a intentar</button>
+          </div>
+        )}
+        {products && (
+          <>
+            <p className="result-count" role="status">
+              {products.length === 1 ? '1 producto' : `${products.length} productos`}
+            </p>
+            {products.length ? (
+              <ul className="product-grid">
+                {products.map((product) => <ProductCard key={product.id} product={product} />)}
+              </ul>
+            ) : (
+              <p>{search ? 'No hay productos que coincidan con tu búsqueda.' : 'El catálogo está vacío.'}</p>
+            )}
+          </>
+        )}
+      </main>
+    </>
+  )
+}
