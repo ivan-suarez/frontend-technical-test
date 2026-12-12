@@ -1,24 +1,28 @@
 import { useEffect, useState } from 'react'
+import ProductDetail from './ProductDetail.jsx'
 import './App.css'
 
-const catalogUrl = 'https://itx-frontend-test.onrender.com/api/product'
+import { catalogUrl } from './catalogApi.js'
+import PageLink from './PageLink.jsx'
 
-function ProductCard({ product }) {
+function ProductCard({ product, navigate }) {
   const { brand, model, imgUrl, price } = product
 
   return (
     <li className="product-card">
-      <img src={imgUrl} alt={`${brand} ${model}`} loading="lazy" />
-      <div className="product-info">
-        <p className="product-brand">{brand}</p>
-        <h2>{model}</h2>
-        <p className="product-price">{price.trim() || 'Precio no disponible'}</p>
-      </div>
+      <PageLink href={`/product/${encodeURIComponent(product.id)}`} navigate={navigate}>
+        <img src={imgUrl} alt={`${brand} ${model}`} loading="lazy" />
+        <div className="product-info">
+          <p className="product-brand">{brand}</p>
+          <h2>{model}</h2>
+          <p className="product-price">{price.trim() || 'Precio no disponible'}</p>
+        </div>
+      </PageLink>
     </li>
   )
 }
 
-export default function App() {
+function Catalog({ navigate }) {
   const [query, setQuery] = useState('')
   const [catalog, setCatalog] = useState({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -56,44 +60,75 @@ export default function App() {
   }
 
   return (
+    <main className="page-width catalog">
+      <div className="catalog-heading">
+        <h1>Dispositivos móviles</h1>
+        <label className="catalog-search">
+          Buscar por marca o modelo
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+      </div>
+
+      {catalog.status === 'loading' && <p role="status">Cargando catálogo…</p>}
+      {catalog.status === 'error' && (
+        <div className="catalog-error">
+          <p role="alert">No se pudo cargar el catálogo.</p>
+          <button type="button" onClick={retry}>Volver a intentar</button>
+        </div>
+      )}
+      {products && (
+        <>
+          <p className="result-count" role="status">
+            {products.length === 1 ? '1 producto' : `${products.length} productos`}
+          </p>
+          {products.length ? (
+            <ul className="product-grid">
+              {products.map((product) => <ProductCard key={product.id} product={product} navigate={navigate} />)}
+            </ul>
+          ) : (
+            <p>{search ? 'No hay productos que coincidan con tu búsqueda.' : 'El catálogo está vacío.'}</p>
+          )}
+        </>
+      )}
+    </main>
+  )
+}
+
+export default function App() {
+  const [path, setPath] = useState(window.location.pathname)
+
+  useEffect(() => {
+    const handlePopState = () => setPath(window.location.pathname)
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  function navigate(href) {
+    if (path === href) return
+    window.history.pushState(null, '', href)
+    setPath(href)
+    window.scrollTo(0, 0)
+  }
+
+  const product = path.match(/^\/product\/([^/]+)\/?$/)
+
+  return (
     <>
       <header className="site-header">
         <div className="page-width">
-          <a href="/">Catálogo móvil</a>
+          <PageLink href="/" navigate={navigate}>Catálogo móvil</PageLink>
         </div>
       </header>
-
-      <main className="page-width catalog">
-        <div className="catalog-heading">
-          <h1>Dispositivos móviles</h1>
-          <label className="catalog-search">
-            Buscar por marca o modelo
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
-        </div>
-
-        {catalog.status === 'loading' && <p role="status">Cargando catálogo…</p>}
-        {catalog.status === 'error' && (
-          <div className="catalog-error">
-            <p role="alert">No se pudo cargar el catálogo.</p>
-            <button type="button" onClick={retry}>Volver a intentar</button>
-          </div>
-        )}
-        {products && (
-          <>
-            <p className="result-count" role="status">
-              {products.length === 1 ? '1 producto' : `${products.length} productos`}
-            </p>
-            {products.length ? (
-              <ul className="product-grid">
-                {products.map((product) => <ProductCard key={product.id} product={product} />)}
-              </ul>
-            ) : (
-              <p>{search ? 'No hay productos que coincidan con tu búsqueda.' : 'El catálogo está vacío.'}</p>
-            )}
-          </>
-        )}
-      </main>
+      {product ? (
+        <ProductDetail key={product[1]} id={product[1]} navigate={navigate} />
+      ) : path === '/' ? (
+        <Catalog navigate={navigate} />
+      ) : (
+        <main className="page-width catalog">
+          <h1>Página no encontrada</h1>
+          <PageLink href="/" navigate={navigate}>Volver al catálogo</PageLink>
+        </main>
+      )}
     </>
   )
 }
