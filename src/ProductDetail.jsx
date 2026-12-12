@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { catalogUrl } from './catalogApi.js'
+import { getProduct } from './catalogApi.js'
 import ProductActions from './ProductActions.jsx'
 import PageLink from './PageLink.jsx'
 
@@ -18,18 +18,10 @@ export default function ProductDetail({ id, navigate, onCartChange }) {
 
     async function loadDetail() {
       try {
-        const response = await fetch(`${catalogUrl}/${encodeURIComponent(decodeURIComponent(id))}`, {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-        })
-        if (response.status === 404) {
-          if (!controller.signal.aborted) setDetail({ status: 'missing' })
-          return
+        const product = await getProduct(id, controller.signal)
+        if (!controller.signal.aborted) {
+          setDetail(product ? { status: 'ready', product } : { status: 'missing' })
         }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-
-        const product = await response.json()
-        if (!product?.id || !product.model) throw new Error('Invalid product response')
-        if (!controller.signal.aborted) setDetail({ status: 'ready', product })
       } catch {
         if (!controller.signal.aborted) setDetail({ status: 'error' })
       }

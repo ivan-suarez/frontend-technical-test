@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import ProductDetail from './ProductDetail.jsx'
 import './App.css'
 
-import { catalogUrl } from './catalogApi.js'
+import { getCatalog } from './catalogApi.js'
 import PageLink from './PageLink.jsx'
 
 function ProductCard({ product, navigate }) {
@@ -32,13 +32,7 @@ function Catalog({ navigate }) {
 
     async function loadCatalog() {
       try {
-        const response = await fetch(catalogUrl, {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-        })
-        if (!response.ok) throw new Error(`HTTP ${response.status}`)
-
-        const products = await response.json()
-        if (!Array.isArray(products)) throw new Error('Invalid catalog response')
+        const products = await getCatalog(controller.signal)
         if (!controller.signal.aborted) setCatalog({ status: 'ready', products })
       } catch {
         if (!controller.signal.aborted) setCatalog({ status: 'error' })
