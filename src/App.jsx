@@ -94,7 +94,29 @@ function Catalog({ navigate }) {
   )
 }
 
+const cartCountKey = 'mobile-catalog.cart-count'
+
+function readCartCount() {
+  try {
+    const count = Number(localStorage.getItem(cartCountKey))
+    return Number.isSafeInteger(count) && count >= 0 ? count : 0
+  } catch {
+    return 0
+  }
+}
+
 export default function App() {
+  const [cartCount, setCartCount] = useState(readCartCount)
+
+  function updateCartCount(count) {
+    setCartCount(count)
+    try {
+      localStorage.setItem(cartCountKey, String(count))
+    } catch {
+      // Keep the count in memory if browser storage is unavailable.
+    }
+  }
+
   const [path, setPath] = useState(window.location.pathname)
 
   useEffect(() => {
@@ -115,12 +137,13 @@ export default function App() {
   return (
     <>
       <header className="site-header">
-        <div className="page-width">
+        <div className="page-width header-content">
           <PageLink href="/" navigate={navigate}>Catálogo móvil</PageLink>
+          <span role="status">Cesta ({cartCount})</span>
         </div>
       </header>
       {product ? (
-        <ProductDetail key={product[1]} id={product[1]} navigate={navigate} />
+        <ProductDetail key={product[1]} id={product[1]} navigate={navigate} onCartChange={updateCartCount} />
       ) : path === '/' ? (
         <Catalog navigate={navigate} />
       ) : (

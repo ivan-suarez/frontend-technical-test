@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { catalogUrl } from './catalogApi.js'
+import ProductActions from './ProductActions.jsx'
 import PageLink from './PageLink.jsx'
 
 function formatValue(value, unit = '') {
@@ -8,7 +9,7 @@ function formatValue(value, unit = '') {
   return text ? text + unit : 'No disponible'
 }
 
-export default function ProductDetail({ id, navigate }) {
+export default function ProductDetail({ id, navigate, onCartChange }) {
   const [detail, setDetail] = useState({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -61,7 +62,7 @@ export default function ProductDetail({ id, navigate }) {
           <button type="button" onClick={retry}>Volver a intentar</button>
         </div>
       )}
-      {product && <ProductSpecifications product={product} />}
+      {product && <ProductSpecifications product={product} onCartChange={onCartChange} />}
       <div className="detail-back">
         <PageLink href="/" navigate={navigate}>Volver al catálogo</PageLink>
       </div>
@@ -69,7 +70,7 @@ export default function ProductDetail({ id, navigate }) {
   )
 }
 
-function ProductSpecifications({ product }) {
+function ProductSpecifications({ product, onCartChange }) {
   const specifications = [
     ['Marca', product.brand],
     ['Modelo', product.model],
@@ -100,6 +101,7 @@ function ProductSpecifications({ product }) {
             </div>
           ))}
         </dl>
+        <ProductActions product={product} onCartChange={onCartChange} />
       </section>
     </div>
   )
