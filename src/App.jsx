@@ -1,3 +1,5 @@
+import { filterProducts } from './filterProducts.js'
+import { readCartCount, saveCartCount } from './cartStorage.js'
 import { useEffect, useState } from 'react'
 import ProductDetail from './ProductDetail.jsx'
 import './App.css'
@@ -44,9 +46,7 @@ function Catalog({ navigate }) {
   }, [attempt])
 
   const search = query.trim().toLowerCase()
-  const products = catalog.products?.filter(({ brand, model }) =>
-    `${brand} ${model}`.toLowerCase().includes(search),
-  )
+  const products = catalog.products && filterProducts(catalog.products, search)
 
   function retry() {
     setCatalog({ status: 'loading' })
@@ -88,27 +88,12 @@ function Catalog({ navigate }) {
   )
 }
 
-const cartCountKey = 'mobile-catalog.cart-count'
-
-function readCartCount() {
-  try {
-    const count = Number(localStorage.getItem(cartCountKey))
-    return Number.isSafeInteger(count) && count >= 0 ? count : 0
-  } catch {
-    return 0
-  }
-}
-
 export default function App() {
   const [cartCount, setCartCount] = useState(readCartCount)
 
   function updateCartCount(count) {
     setCartCount(count)
-    try {
-      localStorage.setItem(cartCountKey, String(count))
-    } catch {
-      // Keep the count in memory if browser storage is unavailable.
-    }
+    saveCartCount(count)
   }
 
   const [path, setPath] = useState(window.location.pathname)
